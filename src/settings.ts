@@ -24,7 +24,7 @@ export const DEFAULT_SETTINGS: AISlashSettings = {
   geminiKey: "",
   geminiModel: "gemini-2.0-flash",
   minimaxKey: "",
-  minimaxModel: "MiniMax-Text-01",
+  minimaxModel: "minimax-m2.5",
   ollamaBaseUrl: "http://localhost:11434",
   ollamaModel: "llama3.2",
   tavilyKey: "",
@@ -127,7 +127,7 @@ export class AISlashSettingTab extends PluginSettingTab {
     );
     new Setting(containerEl).setName("Model").addText((t) =>
       t
-        .setPlaceholder("MiniMax-Text-01")
+        .setPlaceholder("minimax-m2.5")
         .setValue(this.plugin.settings.minimaxModel)
         .onChange(async (v) => {
           this.plugin.settings.minimaxModel = v;

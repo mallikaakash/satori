@@ -9,7 +9,7 @@ export class MinimaxProvider extends AIProvider {
 
   async complete(messages: AIMessage[]): Promise<AIResponse> {
     try {
-      const res = await fetch("https://api.minimax.chat/v1/text/chatcompletion_v2", {
+      const res = await fetch("https://api.minimax.io/v1/text/chatcompletion_v2", {
         method: "POST",
         headers: {
           Authorization: `Bearer ${this.apiKey}`,

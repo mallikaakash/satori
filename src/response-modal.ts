@@ -16,6 +16,7 @@ export class ResponseModal extends Modal {
   onOpen() {
     const { contentEl } = this;
     contentEl.addClass("ai-slash-modal");
+    this.component.load();
 
     contentEl.createEl("div", { cls: "ai-slash-modal-header" }, (header) => {
       header.createEl("span", { cls: "ai-slash-badge", text: command_label(this.command) });
@@ -25,6 +26,12 @@ export class ResponseModal extends Modal {
     });
 
     const body = contentEl.createEl("div", { cls: "ai-slash-modal-body" });
+
+    if (!this.response) {
+      body.createEl("p", { text: "No response received. Check your API key in plugin settings.", cls: "ai-slash-error" });
+      return;
+    }
+
     MarkdownRenderer.render(this.app, this.response, body, "", this.component);
   }
 
