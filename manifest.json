@@ -1,0 +1,10 @@
+{
+  "id": "obsidian-ai-slash",
+  "name": "AI Slash Commands",
+  "version": "1.0.0",
+  "minAppVersion": "1.0.0",
+  "description": "Slash commands (/explain, /search, /summarize, /ask) powered by Gemini, Anthropic, Minimax or Ollama.",
+  "author": "Aakash Mallik",
+  "authorUrl": "",
+  "isDesktopOnly": false
+}
