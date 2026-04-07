@@ -204,22 +204,11 @@ export default class AISlashPlugin extends Plugin {
   // Explain
   // -----------------------------------------------------------------------
   private async handleExplain(text: string, editor: Editor): Promise<void> {
-    const notice = new Notice("Explaining…", 0);
-    try {
-      const provider = this.getProvider();
-      const { text: answer, error } = await provider.complete([
-        {
-          role: "user",
-          content: `Please explain the following in a clear, concise way. Use markdown formatting where helpful.\n\n---\n${text}\n---`,
-        },
-      ]);
-      notice.hide();
-      if (error) { new Notice(`Error: ${error}`, 5000); return; }
-      this.deliverResponse("explain", text, answer, editor);
-    } catch (e) {
-      notice.hide();
-      new Notice(`Error: ${e}`, 5000);
-    }
+    const messages = [{
+      role: "user" as const,
+      content: `Please explain the following in a clear, concise way. Use markdown formatting where helpful.\n\n---\n${text}\n---`,
+    }];
+    await this.streamResponse("explain", text, messages, editor);
   }
 
   // -----------------------------------------------------------------------
@@ -227,18 +216,11 @@ export default class AISlashPlugin extends Plugin {
   // -----------------------------------------------------------------------
   private async handleSearch(query: string, editor: Editor): Promise<void> {
     if (!this.settings.tavilyKey) {
-      // Fall back to LLM-only answer with a note
-      const notice = new Notice("No Tavily key — asking AI from memory…", 0);
-      const provider = this.getProvider();
-      const { text: answer, error } = await provider.complete([
-        {
-          role: "user",
-          content: `Answer this question to the best of your knowledge. Note that you do not have access to live web results.\n\nQuestion: ${query}`,
-        },
-      ]);
-      notice.hide();
-      if (error) { new Notice(`Error: ${error}`, 5000); return; }
-      this.deliverResponse("search", query, `> [!warning] No Tavily key configured — answer from model knowledge only\n\n${answer}`, editor);
+      const messages = [{
+        role: "user" as const,
+        content: `Answer this question to the best of your knowledge. Note that you do not have access to live web results.\n\nQuestion: ${query}`,
+      }];
+      await this.streamResponse("search", query, messages, editor, "> [!warning] No Tavily key — answer from model knowledge only\n\n");
       return;
     }
 
@@ -246,18 +228,12 @@ export default class AISlashPlugin extends Plugin {
     try {
       const results = await tavilySearch(query, this.settings.tavilyKey);
       notice.hide();
-      const searchNotice = new Notice("Summarising results…", 0);
       const context = formatSearchContext(results);
-      const provider = this.getProvider();
-      const { text: answer, error } = await provider.complete([
-        {
-          role: "user",
-          content: `Use the following web search results to answer the question. Cite sources with markdown links.\n\nSearch results:\n${context}\n\nQuestion: ${query}`,
-        },
-      ]);
-      searchNotice.hide();
-      if (error) { new Notice(`Error: ${error}`, 5000); return; }
-      this.deliverResponse("search", query, answer, editor);
+      const messages = [{
+        role: "user" as const,
+        content: `Use the following web search results to answer the question. Cite sources with markdown links.\n\nSearch results:\n${context}\n\nQuestion: ${query}`,
+      }];
+      await this.streamResponse("search", query, messages, editor);
     } catch (e) {
       notice.hide();
       new Notice(`Search error: ${e}`, 5000);
@@ -268,50 +244,79 @@ export default class AISlashPlugin extends Plugin {
   // Ask
   // -----------------------------------------------------------------------
   private async handleAsk(question: string, editor: Editor): Promise<void> {
-    const notice = new Notice("Thinking…", 0);
-    try {
-      const provider = this.getProvider();
-      const { text: answer, error } = await provider.complete([
-        { role: "user", content: question },
-      ]);
-      notice.hide();
-      if (error) { new Notice(`Error: ${error}`, 5000); return; }
-      this.deliverResponse("ask", question, answer, editor);
-    } catch (e) {
-      notice.hide();
-      new Notice(`Error: ${e}`, 5000);
-    }
+    const messages = [{ role: "user" as const, content: question }];
+    await this.streamResponse("ask", question, messages, editor);
   }
 
   // -----------------------------------------------------------------------
-  // Deliver response — insert callout or open modal
+  // Core streaming dispatcher
   // -----------------------------------------------------------------------
-  private deliverResponse(
+  private async streamResponse(
     command: string,
     query: string,
-    response: string,
-    editor: Editor
-  ): void {
+    messages: { role: "user" | "assistant"; content: string }[],
+    editor: Editor,
+    prefix = ""
+  ): Promise<void> {
+    const provider = this.getProvider();
+
     if (this.settings.insertMode === "modal") {
-      new ResponseModal(this.app, command, query, response).open();
+      const modal = new ResponseModal(this.app, command, query, this.settings.provider, editor);
+      modal.open();
+
+      const { error, usage } = await provider.stream(messages, (chunk) => {
+        modal.appendChunk(chunk);
+      });
+
+      if (error) {
+        modal.showError(`Error: ${error}`);
+        return;
+      }
+      modal.finalize(usage);
       return;
     }
 
-    // Inline callout
+    // Inline callout — stream into the note directly
     const calloutType = command === "explain" ? "info" : command === "search" ? "note" : "tip";
     const title = command === "explain" ? "Explanation" : command === "search" ? `Search: ${query}` : `Ask: ${query}`;
-
-    // Indent the response body for the callout
-    const body = response
-      .split("\n")
-      .map((l) => `> ${l}`)
-      .join("\n");
-
-    const callout = `\n> [!${calloutType}]+ ${title}\n${body}\n`;
+    const header = `\n> [!${calloutType}]+ ${title}\n`;
 
     const cursor = editor.getCursor("to");
     const insertPos: EditorPosition = { line: cursor.line, ch: editor.getLine(cursor.line).length };
-    editor.replaceRange(callout, insertPos);
+
+    // Insert the callout header + prefix immediately
+    editor.replaceRange(header + (prefix ? `> ${prefix}\n` : ""), insertPos);
+
+    let currentLine = insertPos.line + (prefix ? 2 : 1);
+    let lineBuffer = "> ";
+
+    const { error } = await provider.stream(messages, (chunk) => {
+      // Split chunks on newlines to keep callout `>` prefixes correct
+      const parts = chunk.split("\n");
+      lineBuffer += parts[0];
+      if (parts.length > 1) {
+        for (let i = 0; i < parts.length - 1; i++) {
+          const line = i === 0 ? lineBuffer : `> ${parts[i]}`;
+          const pos: EditorPosition = { line: currentLine, ch: editor.getLine(currentLine)?.length ?? 0 };
+          if (i === 0) {
+            editor.replaceRange(lineBuffer + "\n", { line: currentLine, ch: editor.getLine(currentLine)?.length ?? 0 });
+          } else {
+            editor.replaceRange(line + "\n", { line: currentLine, ch: editor.getLine(currentLine)?.length ?? 0 });
+          }
+          currentLine++;
+          void line; void pos;
+        }
+        lineBuffer = `> ${parts[parts.length - 1]}`;
+      }
+    });
+
+    // Flush remaining buffer
+    if (lineBuffer.trim() !== ">") {
+      const pos: EditorPosition = { line: currentLine, ch: editor.getLine(currentLine)?.length ?? 0 };
+      editor.replaceRange(lineBuffer + "\n", pos);
+    }
+
+    if (error) new Notice(`Error: ${error}`, 5000);
   }
 
   // -----------------------------------------------------------------------

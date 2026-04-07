@@ -65,6 +65,11 @@ Get a key from your chosen provider and paste it into the corresponding field:
 - Install Ollama from [ollama.com](https://ollama.com) and pull a model: `ollama pull llama3.2`
 - Default base URL: `http://localhost:11434`
 - Default model: `llama3.2`
+- **Required:** Obsidian needs CORS permission to talk to Ollama. Set this environment variable before starting Ollama:
+  ```
+  OLLAMA_ORIGINS=app://obsidian.md ollama serve
+  ```
+  On Mac you can set this permanently via `launchctl setenv OLLAMA_ORIGINS "app://obsidian.md"` and restart Ollama.
 
 ### 3. (Optional) Enable web search
 

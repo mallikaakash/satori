@@ -15,7 +15,7 @@
 }
 
 .ai-slash-modal .modal-content {
-  max-width: 640px;
+  max-width: 680px;
 }
 
 .ai-slash-modal-header {
@@ -33,6 +33,7 @@
   font-size: 0.8em;
   font-weight: 600;
   text-transform: uppercase;
+  flex-shrink: 0;
 }
 
 .ai-slash-query {
@@ -42,12 +43,89 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 400px;
+  max-width: 340px;
 }
 
+.ai-slash-header-spacer {
+  flex: 1;
+}
+
+.ai-slash-cost {
+  font-size: 0.75em;
+  color: var(--text-faint);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Header icon buttons */
+.ai-slash-icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  padding: 4px 6px;
+  cursor: pointer;
+  color: var(--text-muted);
+  transition: color 0.15s, border-color 0.15s;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.ai-slash-icon-btn:hover {
+  color: var(--text-normal);
+  border-color: var(--text-muted);
+}
+
+/* Body — selectable text */
 .ai-slash-modal-body {
-  max-height: 60vh;
+  max-height: 62vh;
   overflow-y: auto;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+}
+
+.ai-slash-modal-body p,
+.ai-slash-modal-body li,
+.ai-slash-modal-body h1,
+.ai-slash-modal-body h2,
+.ai-slash-modal-body h3,
+.ai-slash-modal-body h4,
+.ai-slash-modal-body code,
+.ai-slash-modal-body pre {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Streaming pre — monospace during stream, replaced after */
+.ai-slash-stream-pre {
+  white-space: pre-wrap;
+  font-family: var(--font-text);
+  font-size: 1em;
+  color: var(--text-normal);
+  line-height: 1.6;
+  margin: 0;
+  background: transparent;
+  border: none;
+  padding: 0;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.ai-slash-cursor {
+  display: inline-block;
+  color: var(--text-accent);
+  animation: ai-slash-blink 0.8s step-end infinite;
+}
+
+@keyframes ai-slash-blink {
+  50% { opacity: 0; }
+}
+
+.ai-slash-error {
+  color: var(--text-error);
 }
 
 .ai-slash-ask-input {
